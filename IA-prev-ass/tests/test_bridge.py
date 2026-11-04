@@ -36,6 +36,24 @@ class BridgeTest(TesteComBanco):
         mqtt_bridge.fila_analise.task_done()
         self.assertEqual((payload["pet_id"], payload["temperatura_atual"]), ("bolinha", 43.9))
 
+    def test_varias_coleiras_ao_mesmo_tempo(self):
+        # Wokwi (Bolinha) e simuladores (Mel, Felix) publicando intercalados
+        for pet, temp in (("Mel", 38.6), ("Felix", 38.7), ("Bolinha", 40.8), ("Mel", 38.5), ("Felix", 38.8)):
+            mqtt_bridge.on_message(None, None, mensagem("status", {
+                "status": "normal", "temp": temp, "accel": 1.0, "pet": pet}))
+        self.assertEqual(len(db.listar_telemetria("mel")), 2)
+        self.assertEqual(len(db.listar_telemetria("felix")), 2)
+        self.assertEqual(db.listar_telemetria("bolinha")[0]["temperatura"], 40.8)
+
+    def test_payload_sem_pet_usa_a_coleira_padrao(self):
+        # firmware antigo do Wokwi não envia o campo "pet"
+        mqtt_bridge.on_message(None, None, mensagem("status", {
+            "status": "normal", "temp": 38.6, "accel": 1.0, "pet": "Mel"}))
+        mqtt_bridge.on_message(None, None, mensagem("status", {
+            "status": "normal", "temp": 38.4, "accel": 1.0}))
+        self.assertEqual(db.listar_telemetria("bolinha")[0]["temperatura"], 38.4)
+        self.assertEqual(len(db.listar_telemetria("mel")), 1)
+
     def test_payload_invalido_nao_derruba_a_ponte(self):
         mqtt_bridge.on_message(None, None, mensagem("status", b"isso nao e json"))
         mqtt_bridge.on_message(None, None, mensagem("status", {"status": "normal"}))

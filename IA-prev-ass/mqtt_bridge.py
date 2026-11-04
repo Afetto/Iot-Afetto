@@ -185,9 +185,11 @@ def on_message(client, userdata, message) -> None:
         else:
             return
 
-        estado["petId"] = payload.get("petId", estado.get("petId"))
-        estado["pet"] = payload.get("pet", estado.get("pet"))
-        estado["deviceId"] = payload.get("deviceId", estado.get("deviceId"))
+        # Cada mensagem identifica o próprio pet. Não reaproveitar o pet da
+        # mensagem anterior: várias coleiras publicam no mesmo tópico.
+        estado["petId"] = payload.get("petId") or ""
+        estado["pet"] = payload.get("pet") or PET_NAME
+        estado["deviceId"] = payload.get("deviceId") or ""
         estado["sequencia"] = payload.get("sequencia", estado.get("sequencia"))
         estado["recebidoEm"] = time.strftime(
             "%Y-%m-%dT%H:%M:%S%z", time.localtime()
